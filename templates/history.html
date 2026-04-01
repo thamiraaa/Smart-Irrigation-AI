@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Irrigation History Log</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #121212;
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h2 { color: #27ae60; margin-bottom: 20px; }
+        
+        /* THE FIX: Added border and spacing to prevent 'mixed' text */
+        table {
+            width: 100%;
+            max-width: 900px;
+            border-collapse: collapse;
+            background: #1e1e1e;
+            border: 1px solid #333;
+        }
+        th {
+            background-color: #27ae60;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            border: 1px solid #333;
+        }
+        td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #333; /* Visual separators */
+            white-space: nowrap;    /* Prevents text from wrapping and looking messy */
+        }
+        .status-on { color: #ff4d4d; font-weight: bold; }
+        .status-off { color: #2ecc71; font-weight: bold; }
+        
+        .back-btn {
+            margin-top: 20px;
+            text-decoration: none;
+            color: #27ae60;
+            padding: 10px 20px;
+            border: 1px solid #27ae60;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>📊 System History Log</h2>
+    
+    <div style="overflow-x:auto; width:100%; display:flex; justify-content:center;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>City/Location</th>
+                    <th>Moisture</th>
+                    <th>Temp (°C)</th>
+                    <th>AI Decision</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in logs %}
+                <tr>
+                    <td>{{ row[0] }}</td>
+                    <td>{{ row[1] }}</td>
+                    <td>{{ row[2] }}</td>
+                    <td>{{ row[3] }}°C</td>
+                    <td class="{% if 'ON' in row[4] %}status-on{% else %}status-off{% endif %}">
+                        {{ row[4] }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <a href="/" class="back-btn">← Back to Dashboard</a>
+
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Irrigation - Analytics</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        :root {
+            --primary: #27ae60;
+            --text-dark: #2c3e50;
+            --bg-page: #f4f7f6;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-page);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            background: var(--white);
+            width: 95%;
+            max-width: 1100px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.07);
+        }
+
+        header { text-align: center; margin-bottom: 25px; }
+        .user-badge { 
+            display: inline-block; padding: 5px 15px; background: #e8f5e9; 
+            color: var(--primary); border-radius: 20px; font-weight: bold; 
+        }
+
+        .stats-grid { display: flex; gap: 15px; margin-bottom: 25px; }
+        .stat-card { flex: 1; padding: 15px; background: #fafafa; border-radius: 12px; text-align: center; border: 1px solid #eee; }
+        .stat-label { font-size: 11px; color: #7f8c8d; text-transform: uppercase; }
+        .stat-value { font-size: 22px; font-weight: bold; color: var(--text-dark); }
+
+        .dashboard-layout {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 20px;
+        }
+
+        .chart-box { height: 350px; background: #fff; padding: 10px; border-radius: 12px; border: 1px solid #eee; }
+        #analyticsMap { height: 350px; border-radius: 12px; border: 1px solid #eee; z-index: 1; }
+
+        .btn-group { display: flex; justify-content: center; gap: 15px; margin-top: 25px; }
+        .btn { padding: 12px 25px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: 0.3s; border: none; }
+        .btn-back { background: #2c3e50; color: white; }
+        .btn-print { background: var(--primary); color: white; cursor: pointer; }
+
+        @media (max-width: 850px) { .dashboard-layout { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h2>📊 Smart Irrigation Analytics</h2>
+            <div class="user-badge">User: {{ session['user'] }}</div>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Farm Site</span>
+                <div class="stat-value" style="color: var(--primary);">{{ farm_location }}</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Avg Moisture</span>
+                <div class="stat-value" id="avgMoisture">--</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">System Status</span>
+                <div class="stat-value" id="healthStatus">Scanning...</div>
+            </div>
+        </div>
+
+        <div class="dashboard-layout">
+            <div class="chart-box">
+                <canvas id="compChart"></canvas>
+            </div>
+            <div id="analyticsMap"></div>
+        </div>
+
+        <div class="btn-group">
+            <a href="/" class="btn btn-back">← Back to Dashboard</a>
+            <button onclick="window.print()" class="btn btn-print">📥 Export Report</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // --- 1. CHART DATA ---
+        const labels = {{ chart_labels|tojson }};
+        const recentM = {{ recent_moisture|tojson }};
+        const prevM = {{ prev_moisture|tojson }};
+
+        if(recentM.length > 0) {
+            const avg = Math.round(recentM.reduce((a,b) => a+b, 0) / recentM.length);
+            document.getElementById('avgMoisture').innerText = avg + " units";
+            
+            const health = document.getElementById('healthStatus');
+            if(avg >= 400) {
+                health.innerText = "Optimal"; health.style.color = "#27ae60";
+            } else {
+                health.innerText = "Dry Soil"; health.style.color = "#e67e22";
+            }
+        }
+
+        const ctx = document.getElementById('compChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Moisture Trend',
+                    data: recentM,
+                    borderColor: '#27ae60',
+                    backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }, {
+                    label: 'Average Baseline',
+                    data: prevM,
+                    borderColor: '#bdc3c7',
+                    borderDash: [5, 5],
+                    fill: false
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // --- 2. PRECISE MAP ---
+        // These come from the FARM_CONFIG dictionary in your app.py
+        var lat = {{ farm_lat if farm_lat else 10.9121 }};
+        var lon = {{ farm_lon if farm_lon else 77.0376 }};
+
+        var map = L.map('analyticsMap').setView([lat, lon], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        L.marker([lat, lon]).addTo(map)
+            .bindPopup("<b>{{ farm_location }} Farm</b><br>Sensor Active")
+            .openPopup();
+
+        // Refresh map size to fix grey box issue
+        setTimeout(() => { map.invalidateSize(); }, 400);
+    </script>
+</body>
+</html>
